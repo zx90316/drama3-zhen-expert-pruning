@@ -1,0 +1,11 @@
+{"dir": "breezy30", "n": 30, "ecapa_sim_mean": 0.8141, "ecapa_sim_min": 0.7024}
+{"dir": "q4A_res30", "n": 30, "ecapa_sim_mean": 0.7553, "ecapa_sim_min": 0.6373}
+{"dir": "p95_res30", "n": 30, "ecapa_sim_mean": 0.7561, "ecapa_sim_min": 0.6374}
+{"dir": "p90_res30", "n": 30, "ecapa_sim_mean": 0.7596, "ecapa_sim_min": 0.6648}
+{"dir": "p98_res30", "n": 30, "ecapa_sim_mean": 0.7678, "ecapa_sim_min": 0.5736}
+{"dir": "q4A_s2", "n": 30, "ecapa_sim_mean": 0.7573, "ecapa_sim_min": 0.6613}
+{"dir": "p95_s2", "n": 30, "ecapa_sim_mean": 0.7548, "ecapa_sim_min": 0.6049}
+{"dir": "p90_s2", "n": 30, "ecapa_sim_mean": 0.7511, "ecapa_sim_min": 0.6448}
+{"dir": "p98_s2", "n": 30, "ecapa_sim_mean": 0.7598, "ecapa_sim_min": 0.6736}
+{"dir": "e64_s42", "n": 30, "ecapa_sim_mean": 0.7364, "ecapa_sim_min": 0.5656}
+{"dir": "e64_s2026", "n": 30, "ecapa_sim_mean": 0.7278, "ecapa_sim_min": 0.2382}

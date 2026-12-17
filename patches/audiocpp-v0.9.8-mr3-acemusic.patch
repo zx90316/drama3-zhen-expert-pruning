@@ -1,0 +1,135 @@
+diff --git a/src/framework/moe_engine/expert_execution.cpp b/src/framework/moe_engine/expert_execution.cpp
+index eb77b60..c5391fa 100644
+--- a/src/framework/moe_engine/expert_execution.cpp
++++ b/src/framework/moe_engine/expert_execution.cpp
+@@ -447,6 +447,8 @@ bool ExpertProgram::needs_primary_workspace() const {
+     return false;
+ }
+ 
++const std::vector<int32_t> & ExpertProgram::last_ids() const { return impl_->logical_ids; }
++
+ uint64_t ExpertProgram::run(size_t layer) {
+     auto & s = *impl_;
+     if (!s.prepared) throw std::logic_error("staged MoE graphs must be prepared before execution");
+diff --git a/src/framework/moe_engine/moe_engine.cpp b/src/framework/moe_engine/moe_engine.cpp
+index b4aa2ca..42d9469 100644
+--- a/src/framework/moe_engine/moe_engine.cpp
++++ b/src/framework/moe_engine/moe_engine.cpp
+@@ -9,6 +9,54 @@
+ #include <stdexcept>
+ #include <tuple>
+ 
++
++// --- local patch: expert routing histogram (AUDIOCPP_MOE_ROUTE_DUMP=<file.json>) ---
++#include <cstdio>
++#include <cstdlib>
++#include <vector>
++namespace {
++struct RouteRecorder {
++    const char * path = std::getenv("AUDIOCPP_MOE_ROUTE_DUMP");
++    std::mutex mutex;
++    // [phase 0 = prefill (many tokens), 1 = decode (one token)][layer][expert]
++    std::vector<std::vector<uint64_t>> hits[2];
++    uint64_t tokens[2] = {0, 0};
++    void record(size_t layer, const std::vector<int32_t> & ids, size_t selected) {
++        if (!path || ids.empty()) return;
++        std::lock_guard<std::mutex> lock(mutex);
++        const int phase = selected && ids.size() <= selected ? 1 : 0;
++        auto & table = hits[phase];
++        if (table.size() <= layer) table.resize(layer + 1);
++        auto & row = table[layer];
++        for (auto id : ids) {
++            if (id < 0) continue;
++            if (row.size() <= static_cast<size_t>(id)) row.resize(static_cast<size_t>(id) + 1, 0);
++            ++row[static_cast<size_t>(id)];
++        }
++        if (layer == 0 && selected) tokens[phase] += ids.size() / selected;
++    }
++    ~RouteRecorder() {
++        if (!path) return;
++        FILE * f = std::fopen(path, "wb");
++        if (!f) return;
++        std::fprintf(f, "{\"tokens\":[%llu,%llu],\"phases\":[", (unsigned long long)tokens[0], (unsigned long long)tokens[1]);
++        for (int phase = 0; phase < 2; ++phase) {
++            std::fprintf(f, "%s[", phase ? "," : "");
++            for (size_t l = 0; l < hits[phase].size(); ++l) {
++                std::fprintf(f, "%s[", l ? "," : "");
++                for (size_t e = 0; e < hits[phase][l].size(); ++e)
++                    std::fprintf(f, "%s%llu", e ? "," : "", (unsigned long long)hits[phase][l][e]);
++                std::fprintf(f, "]");
++            }
++            std::fprintf(f, "]");
++        }
++        std::fprintf(f, "]}\n");
++        std::fclose(f);
++    }
++};
++RouteRecorder & route_recorder() { static RouteRecorder recorder; return recorder; }
++} // namespace
++
+ namespace engine::moe {
+ class MoeEngine::Impl {
+ public:
+@@ -372,12 +420,17 @@ void MoeEngine::prepare(CallId id) {
+ uint64_t MoeEngine::execute(CallId id, const std::vector<int32_t> * ids) {
+     if (!impl_->active) throw std::logic_error("MoE execution requires a graph-owned lease");
+     auto & call = impl_->call(id);
+-    return ids ? call.program->execution->run(call.execution_layer, *ids) : call.program->execution->run(call.execution_layer);
++    if (ids) route_recorder().record(call.layer, *ids, impl_->layers[call.layer].math.routing.selected);
++    if (ids) return call.program->execution->run(call.execution_layer, *ids);
++    const auto rows = call.program->execution->run(call.execution_layer);
++    route_recorder().record(call.layer, call.program->execution->last_ids(), impl_->layers[call.layer].math.routing.selected);
++    return rows;
+ }
+ const std::vector<int32_t> & MoeEngine::stage_routes(CallId id, const std::vector<int32_t> & ids) {
+     if (!impl_->active) throw std::logic_error("MoE routing requires a graph-owned lease");
+     const auto & call = impl_->call(id);
+     const auto & layer = impl_->layers[call.layer];
++    route_recorder().record(call.layer, ids, layer.math.routing.selected);
+     return impl_->storage->stage(layer.cache_group, ids);
+ }
+ ggml_backend_t MoeEngine::routing_backend() {
+diff --git a/src/framework/moe_engine/moe_engine_internal.h b/src/framework/moe_engine/moe_engine_internal.h
+index a1a2cd4..3f36404 100644
+--- a/src/framework/moe_engine/moe_engine_internal.h
++++ b/src/framework/moe_engine/moe_engine_internal.h
+@@ -168,6 +168,7 @@ public:
+     ggml_tensor * routing_weights() const;
+     // Returns padded execution rows, for existing caller timing/statistics.
+     uint64_t run(size_t layer);
++    const std::vector<int32_t> & last_ids() const;
+     // A graph-region executor already has host routing IDs.
+     // Avoid uploading and reading the same IDs back through the device.
+     uint64_t run(size_t layer, const std::vector<int32_t> & ids);
+diff --git a/tools/gguf/fish_drama3_convert.py b/tools/gguf/fish_drama3_convert.py
+index 1ad7a2a..a3055ce 100644
+--- a/tools/gguf/fish_drama3_convert.py
++++ b/tools/gguf/fish_drama3_convert.py
+@@ -91,6 +91,9 @@ if arguments.input_gguf:
+ weight_map = json.loads((arguments.checkpoint / "model.safetensors.index.json").read_text())["weight_map"]
+ layer_count = configuration["text_config"]["num_hidden_layers"]
+ expert_count = configuration["text_config"]["num_experts"]
++layer_experts = configuration["text_config"].get("num_experts_per_layer") or [expert_count] * layer_count
++if len(layer_experts) != layer_count:
++    raise SystemExit("num_experts_per_layer needs one entry per layer")
+ expert_width = configuration["text_config"]["moe_intermediate_size"]
+ hidden_width = configuration["text_config"]["hidden_size"]
+ shards = {}
+@@ -122,7 +125,7 @@ for layer_index in range(layer_count):
+     for projection_name in ("gate_proj", "up_proj", "down_proj"):
+         matrix_shape = (expert_width, hidden_width) if projection_name != "down_proj" else (hidden_width, expert_width)
+         tensor_name = f"model.language_model.layers.{layer_index}.mlp.experts.{projection_name}.weight"
+-        tensor_plan.append(("model_weights/" + tensor_name, (expert_count, *matrix_shape), np.float16, (layer_index, projection_name)))
++        tensor_plan.append(("model_weights/" + tensor_name, (layer_experts[layer_index], *matrix_shape), np.float16, (layer_index, projection_name)))
+ 
+ codec = torch.load(arguments.checkpoint / "codec.pth", map_location="cpu", weights_only=True)
+ codec = codec.get("state_dict", codec)
+@@ -160,7 +163,7 @@ for tensor_index, (tensor_name, tensor_shape, tensor_dtype, source_name) in enum
+     elif isinstance(source_name, tuple):
+         layer_index, projection_name = source_name
+         tensor_values = np.empty(tensor_shape, dtype=tensor_dtype)
+-        for expert_index in range(expert_count):
++        for expert_index in range(layer_experts[layer_index]):
+             source_tensor_name = f"model.language_model.layers.{layer_index}.mlp.experts.{expert_index}.{projection_name}.weight"
+             tensor_values[expert_index] = load_tensor(source_tensor_name)
+     else:

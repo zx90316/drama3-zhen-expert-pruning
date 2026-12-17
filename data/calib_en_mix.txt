@@ -1,0 +1,30 @@
+Hello everyone, and welcome back to the channel.
+Today we are going to build a small tool with Python and share it on GitHub.
+First, download the model weights and put them in the models folder.
+If you see an error message, check your GPU driver version first.
+Honestly, the result was much better than I expected.
+Wait, are you serious? That can't be right!
+Thank you so much for watching, and I'll see you in the next video.
+The meeting has been moved to three thirty on Thursday afternoon.
+Could you please send me the report before the end of the day?
+Oh no, I think I left my keys in the car.
+Let's take a deep breath and figure this out together.
+The quick brown fox jumps over the lazy dog.
+I can't believe it's already December, this year went by so fast.
+Turn left at the second traffic light, and the station is on your right.
+This is the best coffee I have had in a long time.
+Don't worry, everything is going to be fine.
+我們打開 VS Code，然後按下 F5 開始 debug。
+這個 API 的 response time 大概是兩百 milliseconds。
+今天的 meeting 改到下午三點，記得帶你的 laptop。
+這個 bug 我修了一整天，最後發現只是少了一個 semicolon。
+我們用 Docker 把整個 environment 打包起來，部署就很方便。
+這款 GPU 是 RTX 3090，有二十四 GB 的 VRAM。
+先 git clone 這個 repo，再執行 pip install。
+這次的 update 加入了 dark mode，大家期待很久了。
+你可以先看一下 README，裡面有詳細的 installation guide。
+這個 model 是 mixture of experts 架構，總共有三百五十億個參數。
+我覺得這個 feature 很 useful，但是 UI 還需要再優化一下。
+OK，那我們就這樣決定了，下週一 kick off。
+這首歌的 chorus 真的很洗腦，我已經 loop 一整天了。
+週末要不要一起去 Costco 買東西？

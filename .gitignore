@@ -1,0 +1,8 @@
+out/
+.cache/
+__pycache__/
+*.gguf
+*.wav
+config.json
+!data/**/*.json
+!results/**/*.json
