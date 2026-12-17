@@ -1,5 +1,7 @@
 # Drama 3 zh/en expert pruning: fitting Fish Audio Drama 3 on one 24 GB GPU
 
+**Built with Fish Audio.** Ready-to-use pruned model: **[CWTchen/drama-3-zhen-p95-GGUF](https://huggingface.co/CWTchen/drama-3-zhen-p95-GGUF)** (18.3 GB, Fish Audio Community License v1.0).
+
 [繁體中文說明在下方](#繁體中文)
 
 Fish Audio **Drama 3** is a 35B-parameter MoE TTS model: 40 layers, 256 routed experts per layer, top-8 routing, and about 3B parameters active per token. A Q4_K_S GGUF of the full model is 24.6 GB. That is too large to fit on an RTX 3090 (24 GB) together with its runtime buffers, so it has to push part of the experts to the CPU.
@@ -25,7 +27,7 @@ The repo contains:
 - all raw scores;
 - a ComfyUI node that runs the pruned model in a short-lived subprocess, so it uses no resident VRAM.
 
-**Model weights are not included.** See [Licenses](#licenses). You build the pruned GGUF yourself from a full Drama 3 GGUF in about 15 minutes.
+**Download the pruned P95 GGUF from Hugging Face: [CWTchen/drama-3-zhen-p95-GGUF](https://huggingface.co/CWTchen/drama-3-zhen-p95-GGUF)**. It ships with the Fish Audio LICENSE and a NOTICE that describes the modification. This GitHub repo holds no weights; to build P95, P98 or your own coverage level from a full Drama 3 GGUF, follow [How to reproduce](#how-to-reproduce) (about 15 minutes).
 
 ## Results
 
@@ -179,7 +181,7 @@ Output is 44.1 kHz audio. To install, copy the folder to `custom_nodes/`, copy `
   - no hosted TTS or voice-cloning service;
   - consent is needed to clone an identifiable person's voice.
 
-  Read the license on the [model card](https://huggingface.co/fishaudio/drama-3) before you redistribute any weights. This repo ships none.
+  Redistributing weights or derivatives (quantized, pruned, fine-tuned) is allowed under the license as long as you include the LICENSE, keep the NOTICE attribution, state how you modified the model, and display "Built with Fish Audio". Read the full [license](https://huggingface.co/fishaudio/drama-3/blob/main/LICENSE) before you use or redistribute the model.
 
 ## Acknowledgements
 - [Fish Audio](https://huggingface.co/fishaudio/drama-3) for Drama 3.
@@ -193,6 +195,8 @@ Output is 44.1 kHz audio. To install, copy the folder to `custom_nodes/`, copy `
 ## 繁體中文
 
 Fish Audio **Drama 3** 是 35B 參數的 MoE 語音合成模型：40 層，每層 256 個 routed expert，每個 token 選 8 個，實際用到約 3B 參數。全模型的 Q4_K_S GGUF 有 24.6GB，在 RTX 3090（24GB）上放不下，必須把一部分專家丟給 CPU。
+
+**剪好的 P95 模型可以直接從 Hugging Face 下載：[CWTchen/drama-3-zhen-p95-GGUF](https://huggingface.co/CWTchen/drama-3-zhen-p95-GGUF)**（18.3GB，Fish Audio Community License v1.0）。
 
 這個 repo 的結論是：**只做臺灣華語和中英混合時，可以依模型自己的路由統計，逐層刪掉約三分之一的專家，品質量不出差異。**
 - P95 版本：18.3GB，全部放進 GPU，顯存峰值 18.1GiB。
@@ -234,7 +238,8 @@ Fish Audio **Drama 3** 是 35B 參數的 MoE 語音合成模型：40 層，每�
 ### 授權
 - 本 repo 的程式碼、資料和結果：MIT。
 - audio.cpp 修補：Apache-2.0。
-- **不附任何模型權重。** Drama 3 和它的剪枝衍生權重都適用 Fish Audio Community License：
+- 這個 GitHub repo 不放權重，剪好的 P95 放在 [Hugging Face](https://huggingface.co/CWTchen/drama-3-zhen-p95-GGUF)，附有授權全文和修改說明（NOTICE）。
+- Drama 3 和它的衍生權重（量化、剪枝、微調）都適用 Fish Audio Community License。授權**允許再散布**，條件是附上授權全文、保留 NOTICE 版權聲明、說明改了什麼，並標示「Built with Fish Audio」。其他限制：
   - 年營收 50 萬美元以下才能商用；
   - 不能提供對外的 TTS 或聲音複製服務；
   - 複製可辨識的真人聲音要取得本人同意。
