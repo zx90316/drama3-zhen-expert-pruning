@@ -25,7 +25,7 @@ The repo contains:
 - the routing profiles and keep lists we used;
 - benchmark and scoring scripts;
 - all raw scores;
-- a ComfyUI node that runs the pruned model in a short-lived subprocess, so it uses no resident VRAM.
+- a full-feature ComfyUI node (TTS, cloning, multi-speaker dialogue, event tags, continuation/editing, long-form) that runs the pruned model in a short-lived subprocess, so it uses no resident VRAM.
 
 **Download the pruned P95 GGUF from Hugging Face: [CWTchen/drama-3-zhen-p95-GGUF](https://huggingface.co/CWTchen/drama-3-zhen-p95-GGUF)**. It ships with the Fish Audio LICENSE and a NOTICE that describes the modification. This GitHub repo holds no weights; to build P95, P98 or your own coverage level from a full Drama 3 GGUF, follow [How to reproduce](#how-to-reproduce) (about 15 minutes).
 
@@ -163,15 +163,27 @@ python tools/ecapa_sim.py ref.wav out/p95_s42
 
 ## ComfyUI node
 
-[comfyui/DramaCloneTTS/](comfyui/DramaCloneTTS/) is a zero-shot voice-clone node. It takes text, a reference audio path in the input folder, an optional transcript, the segment start and length, the seed, temperature and top_p.
+[comfyui/DramaCloneTTS/](comfyui/DramaCloneTTS/) exposes the full Drama 3 feature set, not just voice cloning:
+
+- **Plain TTS** (leave `reference_audio` empty) or **zero-shot cloning** from a reference clip.
+- **Multi-speaker dialogue**: up to 16 voices, switched with `<|speaker:N|>` (N = 0..15) in the text. Add voices with chained `Drama3Speaker` nodes or, over the API, with `speakers_json`.
+- **Event / acting cues** in square brackets, such as `[laughs]` or `[sighs]`, placed where the event should land.
+- **Continuation and editing**: every run saves its take (text + VQ codes). Wire the `takes` output into the next node's `history`, or pass take file names, earlier text, or `{text, audio}` items in `previous_takes_json`.
+- **Long-form text** with automatic chunking (`text_chunk_size`, `text_chunk_mode`, `skip_empty_chunks`).
+- **All sampling controls**: `seed`, `temperature`, `top_p`, `top_k` (4097 = no cap) and `max_tokens`.
+- **Runtime controls**: model file (any GGUF in `models_dir`), `context_length`, `cpu_expert_layers` (auto), `codec_window_frames`, output gain, and raw `extra_request_options` / `extra_session_options` passed straight to audio.cpp.
+
+Outputs: AUDIO (44.1 kHz), the reference transcript used, `takes` (DRAMA3_TAKES), and a JSON info string (`seconds`, `frames`, `reached_limit`, `wall_ms`, `take`).
 
 How it works:
-1. It cuts the reference segment.
-2. If no transcript is given, it transcribes the segment with Whisper-small and caches the result.
-3. It frees as much ComfyUI VRAM as `config.json` asks for.
+1. It cuts each reference segment (content-addressed under `output/DramaClone/refs`).
+2. If a transcript is missing, it transcribes the segment with Whisper-small and caches the result.
+3. It frees as much ComfyUI VRAM as the chosen model needs.
 4. It runs `audiocpp_cli` as a subprocess, which exits after one request, so nothing stays resident.
 
-Output is 44.1 kHz audio. To install, copy the folder to `custom_nodes/`, copy `config.example.json` to `config.json`, and fill in the paths. The helper scripts run under `ref_python`, a separate venv with `numpy soundfile openai-whisper`, so ComfyUI's own environment gets no new packages.
+To install, copy the folder to `custom_nodes/`, copy `config.example.json` to `config.json`, and fill in the paths. The helper scripts in `engine/` run under `ref_python`, a separate venv with `numpy soundfile openai-whisper`, so ComfyUI's own environment gets no new packages.
+
+Checked through the ComfyUI API on an RTX 3090 with the P95 model: plain TTS, two-speaker dialogue with `[sighs]` / `[laughs]`, continuation/edit from a saved take, a Speaker → TTS → TTS linked chain, and a 47 s long-form passage (1010 frames, no cut-off). With the model in the OS file cache a request takes about 20-45 s end to end. The first one or two requests after a restart are slower: 74 s and 243 s were measured.
 
 ## Licenses
 - **This repo's code, data and results:** MIT (see [LICENSE](LICENSE)).
@@ -226,7 +238,7 @@ Fish Audio **Drama 3** 是 35B 參數的 MoE 語音合成模型：40 層，每�
 | `tools/run_bench.py`、`score.py`、`ecapa_sim.py`、`report.py` | 測速、字錯率、兩種音色相似度、彙整表格 |
 | `data/` | 測試句、校準文本、路由統計、P90/P95/P98 保留清單 |
 | `results/` | 每一句的轉寫、字錯率、相似度、時間等原始數據 |
-| `comfyui/DramaCloneTTS/` | ComfyUI 節點：子程序執行，不常駐顯存，輸出 44.1kHz |
+| `comfyui/DramaCloneTTS/` | ComfyUI 節點，涵蓋 Drama 3 全部功能：純 TTS、聲音複製、16 人對話標籤、`[laughs]` 等事件標籤、續寫／改寫、長文切段、全部取樣與執行參數。以子程序執行，不常駐顯存，輸出 44.1kHz |
 
 重現步驟見上方英文的 [How to reproduce](#how-to-reproduce)。
 

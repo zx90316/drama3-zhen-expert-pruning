@@ -1,11 +1,14 @@
 {
   "exe": "C:\\path\\to\\audio.cpp\\audiocpp_cli.exe",
-  "model": "C:\\path\\to\\drama3-zhen-p95-Q4_K_S.gguf",
-  "session_options": ["moe_cpu_expert_layers=0", "fish_drama3.perf_mode=cuda_perf", "fish_drama3.context_length=2048"],
+  "model": "C:\\path\\to\\models\\drama3-zhen-p95-Q4_K_S.gguf",
+  "models_dir": "C:\\path\\to\\models",
+  "session_options": [
+    "fish_drama3.perf_mode=cuda_perf"
+  ],
   "request_options": [],
   "threads": 6,
   "vram_gib": 19,
   "timeout_s": 900,
-  "ref_engine_dir": "",
+  "whisper_model": "small",
   "ref_python": "C:\\path\\to\\a\\venv\\Scripts\\python.exe"
 }
